@@ -91,7 +91,7 @@ class TestConversions(IntegrationTestCase):
 		amended.docstatus = 0
 		amended.amended_from = quotation.name
 		amended.workflow_state = None  # as desk Amend does; the workflow sets its first state
-		amended.items[0].qty = 2
+		amended.items[0].quantity = 2
 		amended.insert()
 		plan_doc = frappe.get_doc(PLAN, plan)
 		self.assertEqual(plan_doc.quotation, amended.name)
@@ -114,7 +114,7 @@ class TestConversions(IntegrationTestCase):
 		plan = planning_api.open_for("Quotation", quotation.name)
 		version = latest_version(plan)
 		quotation.reload()
-		quotation.items[0].qty = 5
+		quotation.items[0].quantity = 5
 		quotation.items[0].rate = 999
 		quotation.save()
 		planning_api.sync_quotation(version)

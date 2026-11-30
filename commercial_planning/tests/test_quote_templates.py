@@ -46,7 +46,7 @@ class TestQuoteTemplates(IntegrationTestCase):
 
 	def save_as_template(self, quotation, plan, name):
 		"""Desk's Save as Template: the captured fields (items and the plan link the form adds)."""
-		items = [{"item_code": i.item_code, "qty": i.qty, "rate": i.rate} for i in quotation.items]
+		items = [{"item_code": i.item_code, "quantity": i.quantity, "rate": i.rate} for i in quotation.items]
 		return frappe.get_doc({"doctype": "Document Template", "template_name": name, "reference_doctype": "Quotation",
 			"data": json.dumps({"cp_plan": plan, "items": items})}).insert()
 
@@ -78,6 +78,7 @@ class TestQuoteTemplates(IntegrationTestCase):
 		stored = json.loads(frappe.db.get_value("Document Template", template.name, "data"))
 		self.assertEqual(frappe.db.get_value("Quotation", new.name, "cp_cost_template"), stored["cp_cost_template"])
 		self.assertEqual([i.item_code for i in new.items], [category.item_code])
+		self.assertEqual(flt(new.items[0].qty), flt(quotation.items[0].qty))  # the quoted quantity carries over
 		new_plan = planning_api.open_for("Quotation", new.name)
 		new_version = latest_version(new_plan)
 		new_category = next(r for r in frappe.get_doc(VERSION, new_version).items if r.row_type == "Category")

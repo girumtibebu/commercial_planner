@@ -25,7 +25,7 @@ def make_quotation(rates=((1, 850000), (1, 400000), (1, 200000))):
 			"transaction_date": nowdate(),
 			"valid_till": add_days(nowdate(), 30),
 			"items": [
-				{"item_code": items[i % len(items)], "qty": qty, "rate": rate} for i, (qty, rate) in enumerate(rates)
+				{"item_code": items[i % len(items)], "quantity": qty, "rate": rate} for i, (qty, rate) in enumerate(rates)
 			],
 		}
 	)
@@ -54,6 +54,11 @@ class TestCommercialPlanning(IntegrationTestCase):
 
 	def ops(self, ops):
 		return planning_api.apply_ops(self.baseline.name, ops)
+
+	def desk_save(self, quotation):
+		"""Save the quotation in Desk, then take its changes into the plan (Sync now)."""
+		quotation.save()
+		planning_api.sync_quotation(self.baseline.name)
 
 	def test_open_for_is_idempotent_and_imports_items(self):
 		self.assertEqual(planning_api.open_for("Quotation", self.quotation.name), self.plan)
@@ -97,11 +102,14 @@ class TestCommercialPlanning(IntegrationTestCase):
 		self.assertEqual((first.description, first.row_type), (category.description, "Cost Item"))
 		self.ops([{"op": "update", "row_key": first.row_key, "values": {"unit_cost": 280000}}])
 		self.assertEqual(flt(self.reload().total_cost), 280000)  # category priced by its first line
-		self.ops([{"op": "update", "row_key": category.row_key, "values": {"description": "LED Wall"}}])
+		quotation = frappe.get_doc("Quotation", self.quotation.name)
+		quotation.items[0].item_name = "LED Wall"
+		self.desk_save(quotation)
 		first = next(row for row in self.reload().items if row.row_key == first.row_key)
 		self.assertEqual(first.description, "LED Wall")
 		self.ops([{"op": "update", "row_key": first.row_key, "values": {"description": "Vendor panels"}}])
-		self.ops([{"op": "update", "row_key": category.row_key, "values": {"description": "LED Screens"}}])
+		quotation.items[0].item_name = "LED Screens"
+		self.desk_save(quotation)
 		first = next(row for row in self.reload().items if row.row_key == first.row_key)
 		self.assertEqual(first.description, "Vendor panels")  # a renamed first line is left alone
 
@@ -122,12 +130,12 @@ class TestCommercialPlanning(IntegrationTestCase):
 		for field, value in (("uom", "Box"), ("unit_cost", 10)):
 			with self.assertRaises(frappe.ValidationError):
 				self.ops([{"op": "update", "row_key": category.row_key, "values": {field: value}}])
-		self.ops([{"op": "update", "row_key": category.row_key, "values": {"qty": 5}}])
-		item = frappe.get_doc("Quotation", self.quotation.name).items[0]
-		self.assertEqual(flt(item.qty), 5)  # the draft quotation follows the client line
-		result = self.ops([{"op": "add", "temp_id": "c", "values": {"row_type": "Category", "description": "X", "qty": 9, "unit_cost": 9}}])
-		added = next(row for row in self.reload().items if row.row_key == result["created"]["c"])
-		self.assertEqual(flt(added.unit_cost), 0)
+		quotation = frappe.get_doc("Quotation", self.quotation.name)
+		quotation.items[0].quantity = 5
+		self.desk_save(quotation)
+		self.assertEqual(flt(next(row for row in self.reload().items if row.row_key == category.row_key).qty), 5)
+		with self.assertRaises(frappe.ValidationError):  # client lines are added on the quotation
+			self.ops([{"op": "add", "temp_id": "c", "values": {"row_type": "Category", "description": "X", "qty": 9, "unit_cost": 9}}])
 
 	def test_category_unit_cost_and_user_category_follow_lines(self):
 		quotation = make_quotation(((3, 1000),))
@@ -138,13 +146,8 @@ class TestCommercialPlanning(IntegrationTestCase):
 		category = next(row for row in self.reload().items if row.row_key == category.row_key)
 		self.assertEqual(flt(category.cost_amount), 5000)
 		self.assertAlmostEqual(category.unit_cost, 5000 / 3)
-		result = self.ops([{"op": "add", "temp_id": "c", "values": {"row_type": "Category", "description": "Mine"}}])
-		mine = result["created"]["c"]
-		first = next(row for row in self.reload().items if row.parent_key == mine)
-		self.ops([{"op": "update", "row_key": first.row_key, "values": {"qty": 4, "unit_cost": 50}}])
-		mine_row = next(row for row in self.reload().items if row.row_key == mine)
-		# a client line's qty is the quoted qty, not its lines': unit cost = cost per quoted unit
-		self.assertEqual((flt(mine_row.qty), flt(mine_row.unit_cost), flt(mine_row.cost_amount)), (1, 200, 200))
+		with self.assertRaises(frappe.ValidationError):  # client lines are added on the quotation
+			self.ops([{"op": "add", "temp_id": "c", "values": {"row_type": "Category", "description": "Mine"}}])
 
 	def test_desk_changes_to_a_draft_quotation_reach_the_plan(self):
 		quotation = make_quotation(((1, 1000),))
@@ -152,9 +155,9 @@ class TestCommercialPlanning(IntegrationTestCase):
 		self.baseline = frappe.get_doc(REVISION, f"{plan}-V01")
 		category = next(row for row in self.baseline.items if row.row_type == "Category")
 		quotation = frappe.get_doc("Quotation", quotation.name)
-		quotation.items[0].qty = 2
+		quotation.items[0].quantity = 2
 		quotation.items[0].rate = 1200
-		quotation.save()
+		self.desk_save(quotation)
 		baseline = self.reload()
 		category = next(row for row in baseline.items if row.row_key == category.row_key)
 		line = next(row for row in baseline.items if row.parent_key == category.row_key)
@@ -169,23 +172,22 @@ class TestCommercialPlanning(IntegrationTestCase):
 		line = next(row for row in self.baseline.items if row.row_type == "Cost Item")
 		self.ops([{"op": "update", "row_key": line.row_key, "values": {"unit_cost": 700, "qty": 5}}])
 		quotation = frappe.get_doc("Quotation", quotation.name)
-		quotation.items[0].qty = 2
+		quotation.items[0].quantity = 2
 		quotation.items[0].rate = 1200
-		quotation.save()
+		self.desk_save(quotation)
 		line = next(row for row in self.reload().items if row.row_key == line.row_key)
 		self.assertEqual((flt(line.qty), flt(line.unit_cost)), (5, 700))
 
-	def test_new_category_gets_first_line(self):
-		result = self.ops([{"op": "add", "temp_id": "c", "values": {"row_type": "Category", "description": "Transport"}}])
-		key = result["created"]["c"]
-		kids = [row for row in self.reload().items if row.parent_key == key]
-		self.assertEqual([(k.description, k.row_type) for k in kids], [("Transport", "Cost Item")])
+	def test_planner_cannot_add_a_client_line(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.ops([{"op": "add", "temp_id": "c", "values": {"row_type": "Category", "description": "Transport"}}])
 
 	def test_desk_added_and_removed_items_follow_into_the_plan(self):
 		quotation = frappe.get_doc("Quotation", self.quotation.name)
-		extra_item = frappe.get_all("Item", filters={"disabled": 0}, pluck="name", limit=5)[-1]
-		quotation.append("items", {"item_code": extra_item, "item_name": "Rigging", "qty": 2, "rate": 5000})
-		quotation.save()
+		taken = {item.item_code for item in quotation.items}
+		extra_item = next(name for name in frappe.get_all("Item", filters={"disabled": 0}, pluck="name", limit=20) if name not in taken)
+		quotation.append("items", {"item_code": extra_item, "item_name": "Rigging", "quantity": 2, "rate": 5000})
+		self.desk_save(quotation)
 		baseline = self.reload()
 		rigging = next(row for row in baseline.items if row.description == "Rigging")
 		self.assertEqual((rigging.row_type, rigging.parent_key or "", flt(rigging.selling_amount)), ("Category", "", 10000))
@@ -194,10 +196,8 @@ class TestCommercialPlanning(IntegrationTestCase):
 		self.assertTrue(planning_api.sync_summary("Quotation", self.quotation.name)["in_sync"])
 		quotation = frappe.get_doc("Quotation", self.quotation.name)
 		quotation.items = [item for item in quotation.items if item.item_name != "Rigging"]
-		quotation.save()
-		rigging = next(row for row in self.reload().items if row.row_key == rigging.row_key)
-		self.assertEqual(rigging.off_quotation, 1)  # greyed, its cost work kept
-		self.ops([{"op": "update", "row_key": rigging.row_key, "values": {"notes": "still editable"}}])
+		self.desk_save(quotation)
+		self.assertFalse(any(row.row_key == rigging.row_key for row in self.reload().items))  # removed with its cost lines
 
 	def test_tree_guards(self):
 		led, lighting = (row.row_key for row in self.categories()[:2])
@@ -219,7 +219,10 @@ class TestCommercialPlanning(IntegrationTestCase):
 		self.ops([{"op": "duplicate", "row_key": cable}])
 		self.assertEqual(sum(1 for r in self.reload().items if r.description == "Cable"), 2)
 		self.assertEqual(flt(self.baseline.total_cost), 20)
-		self.ops([{"op": "delete", "row_key": led}])
+		quotation = frappe.get_doc("Quotation", self.quotation.name)
+		item_name = next(link.link_name for link in self.baseline.item_links if link.row_key == led)
+		quotation.remove(next(item for item in quotation.items if item.name == item_name))
+		self.desk_save(quotation)
 		self.assertEqual(flt(self.reload().total_cost), 0)  # both cables went with their client line
 		self.assertFalse([link for link in self.baseline.item_links if link.row_key == led])
 
