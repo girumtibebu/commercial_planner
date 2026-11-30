@@ -17,7 +17,7 @@ The client-facing quotation and your internal costs are different. A quotation i
 
 ## Install
 
-Requires Frappe and ERPNext, version 16.
+Requires Frappe and ERPNext, version 16.6 or 17. Quotation templates (Document Templates) and quotation revisions (ERPNext's Revise, e.g. `-R1`) are version 17 features; on version 16 the rest works without them.
 
 ```bash
 cd $PATH_TO_YOUR_BENCH

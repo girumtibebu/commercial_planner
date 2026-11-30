@@ -140,7 +140,10 @@ class TestConversions(IntegrationTestCase):
 
 	def test_revised_quotation_is_followed(self):
 		"""ERPNext's Revise (-R1) is a new Quotation: the plan follows it like an amendment, not as a second plan."""
-		from erpnext.selling.doctype.quotation.mapper import make_revision
+		try:
+			from erpnext.selling.doctype.quotation.mapper import make_revision
+		except ImportError:
+			self.skipTest("Quotation revisions need ERPNext v17")
 
 		quotation, plan, _v1 = self.planned_quotation(cost=400)
 		quotation.reload()
@@ -151,6 +154,30 @@ class TestConversions(IntegrationTestCase):
 		v2 = frappe.get_doc(VERSION, f"{plan}-V02")
 		self.assertEqual((v2.source_name, v2.purpose), (revision.name, "Revision"))
 		self.assertEqual(planning_api.open_for("Quotation", revision.name), plan)
+
+	def test_submitted_quotation_gets_a_new_version_without_cancel(self):
+		"""ERPNext's New Version keeps the submitted quotation and adds a draft <name>-R1; the plan adds V02 for it,
+		and submitting the revision locks that version as Round 2. Nothing is cancelled."""
+		try:
+			from erpnext.selling.doctype.quotation.mapper import make_revision
+		except ImportError:
+			self.skipTest("Quotation revisions need ERPNext v17")
+
+		quotation, plan, v1 = self.planned_quotation(cost=400)
+		quotation.reload()
+		revision = make_revision(quotation.name).insert()
+		quotation.reload()
+		self.assertEqual(quotation.docstatus, 1)  # the original stays submitted
+		self.assertEqual(frappe.get_doc(PLAN, plan).quotation, revision.name)
+		v1, v2 = (frappe.get_doc(VERSION, f"{plan}-V0{n}") for n in (1, 2))
+		self.assertEqual((v1.lock_kind, v1.round_no), ("Round", 1))
+		self.assertEqual((v2.status, v2.purpose, v2.source_name), ("Working", "Revision", revision.name))
+
+		revision.reload()
+		revision.submit()
+		v2 = frappe.get_doc(VERSION, f"{plan}-V02")
+		self.assertEqual((v2.lock_kind, v2.round_no, v2.status), ("Round", 2, "Frozen"))
+		self.assertEqual(frappe.get_doc(VERSION, f"{plan}-V01").lock_kind, "Round")
 
 	def test_create_version_can_apply_changes_from_the_document(self):
 		quotation, plan, _v1 = self.planned_quotation()

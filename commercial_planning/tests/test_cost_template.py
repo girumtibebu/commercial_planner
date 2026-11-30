@@ -62,6 +62,9 @@ class TestCostTemplate(IntegrationTestCase):
 		"""Save as Template on a planned quotation keeps its cost lines; a quotation made from that template gets them."""
 		import json
 
+		if not frappe.db.exists("DocType", "Document Template"):
+			self.skipTest("Document Templates need Frappe v17")
+
 		from commercial_planning.tests.test_planning import make_quotation
 
 		part = make_item("CP-TEST-PANEL", rate=40)

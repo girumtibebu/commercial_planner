@@ -31,6 +31,8 @@ def apply_template_to_new_quotation(template_name):
 class TestQuoteTemplates(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
+		if not frappe.db.exists("DocType", "Document Template"):
+			self.skipTest("Document Templates need Frappe v17")
 
 	def planned_quotation_with_costs(self):
 		part = make_item("CP-TEST-PANEL", rate=40)

@@ -461,7 +461,9 @@ def quotation_state(version, plan):
 	if not name:
 		return None
 	docstatus, status = frappe.db.get_value("Quotation", name, ["docstatus", "status"])
-	amended_to = frappe.db.get_value("Quotation", {"amended_from": name, "docstatus": ["<", 2]}, "name") if docstatus == 2 else None
+	# cancelled and amended, or still submitted with a newer revision (New Version keeps the original submitted)
+	replacement = {"amended_from": name} if docstatus == 2 else {"revision_of": name}
+	amended_to = frappe.db.get_value("Quotation", {**replacement, "docstatus": ["<", 2]}, "name", order_by="creation desc")
 	syncing = version.source_doctype == "Quotation" and bool(quote_sync.active_quotation(version))
 	return {"name": name, "docstatus": docstatus, "status": status, "amended_to": amended_to, "syncing": syncing}
 
