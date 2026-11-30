@@ -9,8 +9,9 @@ The client-facing quotation and your internal costs are different. A quotation i
 - **One plan per job.** The plan follows a Quotation, then the Sales Order, then the Project.
 - **Cost tree.** Each quotation item becomes a category. Under it you add cost lines. A category total is the sum of its lines.
 - **Versions.** Every stage of the plan is a version: Quotation, Sales Order, Project Budget, Forecast, or any version you add. A version can be copied, frozen, approved, and compared with others. Old versions are never overwritten.
-- **Stays in step with the document.** If a quotation item is added, or its quantity, unit or price changes, the plan tells you. You decide when to refresh it.
-- **Automatic versions.** Creating a Sales Order or a Project adds the next version. The version it came from is frozen. An amended quotation gets a new version.
+- **Stays in step with the document.** While a quotation is a draft, the plan shows what changed on it. **Sync now** applies the changes: quantity, unit and price are updated, new items are added, and planner lines for items removed from the quotation are deleted. Planner edits to client lines are made on the quotation.
+- **Automatic versions.** Creating a Sales Order or a Project adds the next version. The version it came from is frozen. An amended or revised quotation (ERPNext's Revise, e.g. `-R1`) keeps the same plan and adds a new version.
+- **Quotation templates.** Save as Template on a quotation with a plan saves its planner costs too. A quotation made from that template gets those cost lines when its plan opens. Each cost line is priced from the item's buying price unless the template gives a cost.
 - **Review.** Activity feed, comments, assignments, tags, sharing and attachments, like the standard form.
 - **Roles.** Commercial Planner, Commercial Management, and the ERPNext Projects Manager role.
 
@@ -29,6 +30,16 @@ The built interface is included in the repository. You do not need to run `yarn 
 ## Use
 
 Open a Quotation, Sales Order or Project and click **Commercial Planner**. The workspace opens in a new tab at `/commercial-planning`.
+
+On a draft quotation with a plan, a banner shows what differs from the plan. **Show differences** lists them and **Dismiss** hides the banner until the differences change.
+
+### Quotation templates
+
+1. Build the plan on a quotation and add its cost lines in the Commercial Planner.
+2. On the quotation, open **Templates** and save it as a template.
+3. On a new quotation, open **Templates** and pick it. Save the quotation, then open the Commercial Planner to see the costs.
+
+The template stores the quotation's fields and items, plus the planner costs as a Commercial Cost Template. Templates saved before this version do not have costs.
 
 ## Develop
 
