@@ -64,11 +64,15 @@ def agreed_totals(planning):
 	if not agreed:
 		return None
 	cost, price = flt(agreed.total_cost), flt(agreed.total_selling)
+	estimate = estimate_version(planning)
 	submitted = {name for name, row in variations(planning).items() if row.docstatus == 1}
 	if submitted:
-		estimate = estimate_version(planning)
 		cost += sum(flt(row.cost_amount) for row in estimate.items if row.variation_order in submitted and row.row_type == CATEGORY)
 		price += sum(flt(row.net_total) for name, row in variations(planning).items() if name in submitted)
+	# change requests added to the won order itself
+	added = [row for row in estimate.items if row.row_type == CATEGORY and not row.parent_key and row.get("added_to_order")]
+	cost += sum(flt(row.cost_amount) for row in added)
+	price += sum(flt(row.selling_amount) for row in added)
 	return {"cost": cost, "price": price}
 
 
@@ -130,6 +134,12 @@ def submit(version):
 	waiting = frappe.db.get_value(VERSION, {"planning": version.planning, "revision_status": "Needs approval"}, "name")
 	if waiting:
 		frappe.throw(_("{0} is already waiting for approval; approve or reject it first").format(waiting))
+	from commercial_planning.services import change_requests
+
+	drawn = change_requests.covered_by_contingency(version)
+	if drawn:
+		version.contingency_used = drawn
+		return mark_approved(version, _("Approved automatically: {0} drawn from contingency").format(frappe.format(drawn, "Currency")))
 	reasons = reasons_for(version)
 	if not reasons:
 		return mark_approved(version, _("Approved automatically: within the approval rule"))

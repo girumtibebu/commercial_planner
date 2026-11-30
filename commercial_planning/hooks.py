@@ -19,6 +19,7 @@ doc_events = {
 	# the plan follows these documents' workflow: review lock / unlock on save, Round / Agreed budget on submit
 	"Quotation": {
 		"after_insert": "commercial_planning.events.quotation_created",
+		"validate": "commercial_planning.services.quote_templates.clear_foreign_plan",
 		"on_update": "commercial_planning.events.document_changed",
 		"on_submit": "commercial_planning.events.quotation_submitted",
 	},
@@ -28,11 +29,13 @@ doc_events = {
 		"on_submit": "commercial_planning.events.sales_order_submitted",
 	},
 	"Project": {"after_insert": "commercial_planning.events.project_created"},
+	"Document Template": {"after_insert": "commercial_planning.services.quote_templates.saved"},
 	"Supplier Quotation": {"validate": "commercial_planning.events.supplier_quotation_validate"},
 	# actual / committed cost of plans follows these documents
 	"Purchase Order": {"on_submit": "commercial_planning.events.cost_document_changed", "on_cancel": "commercial_planning.events.cost_document_changed"},
 	"Purchase Invoice": {"on_submit": "commercial_planning.events.cost_document_changed", "on_cancel": "commercial_planning.events.cost_document_changed"},
 	"Journal Entry": {"on_submit": "commercial_planning.events.cost_document_changed", "on_cancel": "commercial_planning.events.cost_document_changed"},
+	"Timesheet": {"on_submit": "commercial_planning.events.cost_document_changed", "on_cancel": "commercial_planning.events.cost_document_changed"},
 }
 
 website_route_rules = [

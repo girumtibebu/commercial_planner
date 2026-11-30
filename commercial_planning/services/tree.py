@@ -190,13 +190,40 @@ def op_add(revision, tree, op, created):
 		created[op["temp_id"]] = row.row_key
 
 
+def first_lines(category, unit_cost=None):
+	"""A client line's starting cost line: one line for the item itself."""
+	values = default_line_values(category)
+	if unit_cost is not None:
+		values["unit_cost"] = unit_cost
+	return [values]
+
+
 def add_default_line(revision, tree, category):
 	if tree.depth(category.row_key) >= MAX_DEPTH:
 		return None
-	line = revision.append("items", default_line_values(category))
-	tree.rows[line.row_key] = line
-	tree.attach(line, category.row_key)
-	return line
+	lines = [revision.append("items", values) for values in first_lines(category)]
+	for line in lines:
+		tree.rows[line.row_key] = line
+		tree.attach(line, category.row_key)
+	return lines
+
+
+def op_load_template(revision, tree, op, created):
+	"""Replace a client line's untouched cost lines with a cost template's lines (sourced lines stay)."""
+	from commercial_planning.services import cost_template
+
+	category = tree.get(op["row_key"])
+	if category.row_type != CATEGORY:
+		frappe.throw(_("Pick a client line"))
+	label = _("From {0}").format(op["template"])
+	for child in list(tree.siblings(category.row_key)):
+		sourced = child.purchase_order or child.rfq or child.supplier_quotation
+		placeholder = child.item_code == category.item_code and not child.notes  # the client item's first line, priced at the quote rate
+		replaceable = not flt(child.unit_cost) or (child.notes or "").startswith(label) or placeholder  # empty, this template's, or the placeholder
+		if replaceable and not sourced:
+			op_delete(revision, tree, {"row_key": child.row_key}, created)
+	for values in cost_template.line_values(op["template"], category):
+		op_add(revision, tree, {"op": "add", "parent_key": category.row_key, "values": values}, created)
 
 
 def op_update(revision, tree, op, created):
@@ -371,6 +398,7 @@ def op_set_links(revision, tree, op, created):
 
 OPERATIONS = {
 	"add": op_add,
+	"load_template": op_load_template,
 	"update": op_update,
 	"delete": op_delete,
 	"move": op_move,

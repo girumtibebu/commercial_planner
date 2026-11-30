@@ -103,6 +103,55 @@ class TestConversions(IntegrationTestCase):
 		self.assertEqual(flt(category.qty), 2)
 		self.assertEqual(planning_api.open_for("Quotation", amended.name), plan)
 
+	def test_sync_now_applies_changed_qty_and_rate(self):
+		"""Sync now takes changed qty and rate from the draft Quotation, not only new rows."""
+		from commercial_planning.services import sync
+
+		from commercial_planning.tests.test_finance import latest_version
+		from commercial_planning.tests.test_planning import make_quotation
+
+		quotation = make_quotation(((2, 1500),))
+		plan = planning_api.open_for("Quotation", quotation.name)
+		version = latest_version(plan)
+		quotation.reload()
+		quotation.items[0].qty = 5
+		quotation.items[0].rate = 999
+		quotation.save()
+		planning_api.sync_quotation(version)
+		revision = frappe.get_doc(VERSION, version)
+		self.assertEqual(sync.get_status(revision)["changes"], [])
+
+	def test_sync_now_removes_lines_gone_from_the_quotation_and_adds_new_ones(self):
+		from commercial_planning.services import sync
+		from commercial_planning.tests.test_finance import latest_version
+		from commercial_planning.tests.test_planning import make_quotation
+
+		quotation = make_quotation(((1, 1500), (1, 800)))
+		plan = planning_api.open_for("Quotation", quotation.name)
+		version = latest_version(plan)
+		quotation.reload()
+		removed_item = quotation.items[1].item_code
+		quotation.remove(quotation.items[1])
+		quotation.save()
+		planning_api.sync_quotation(version)
+		revision = frappe.get_doc(VERSION, version)
+		self.assertFalse(any(row.row_type == "Category" and row.item_code == removed_item for row in revision.items))
+		self.assertTrue(sync.get_status(revision)["in_sync"])
+
+	def test_revised_quotation_is_followed(self):
+		"""ERPNext's Revise (-R1) is a new Quotation: the plan follows it like an amendment, not as a second plan."""
+		from erpnext.selling.doctype.quotation.mapper import make_revision
+
+		quotation, plan, _v1 = self.planned_quotation(cost=400)
+		quotation.reload()
+		revision = make_revision(quotation.name).insert()
+		self.assertEqual(frappe.get_doc(PLAN, plan).quotation, revision.name)
+		self.assertEqual(frappe.db.count(PLAN, {"quotation": revision.name}), 1)
+		self.assertEqual(frappe.db.get_value("Quotation", revision.name, "cp_plan"), plan)
+		v2 = frappe.get_doc(VERSION, f"{plan}-V02")
+		self.assertEqual((v2.source_name, v2.purpose), (revision.name, "Revision"))
+		self.assertEqual(planning_api.open_for("Quotation", revision.name), plan)
+
 	def test_create_version_can_apply_changes_from_the_document(self):
 		quotation, plan, _v1 = self.planned_quotation()
 		order = sales_order_from(quotation)

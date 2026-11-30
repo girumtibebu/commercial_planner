@@ -69,6 +69,15 @@ export const api = {
   getSyncStatus: (plan) => call(PREFIX + 'planning.sync_status', { plan }),
   syncQuotation: (version, versions) => call(PREFIX + 'planning.sync_quotation', { version, versions: json(versions) }),
   refreshActuals: (plan) => call(PREFIX + 'actuals.refresh', { plan }),
+  pushBudget: (version, versions) => call(PREFIX + 'budget.push', { version, versions: json(versions) }),
+  costTemplates: () => call(PREFIX + 'planning.cost_templates'),
+  getFinance: (plan) => call(PREFIX + 'finance.get_finance', { plan }),
+  draftSalesInvoice: (plan, salesOrder) => call(PREFIX + 'finance.draft_sales_invoice', { plan, sales_order: salesOrder }),
+  draftPurchaseInvoice: (plan, purchaseOrder) => call(PREFIX + 'finance.draft_purchase_invoice', { plan, purchase_order: purchaseOrder }),
+  draftAdvance: (plan, purchaseOrder) => call(PREFIX + 'finance.draft_advance', { plan, purchase_order: purchaseOrder }),
+  recordExpense: (version, rowKey, amount, description, postingDate) =>
+    call(PREFIX + 'finance.record_expense', { version, row_key: rowKey, amount, description, posting_date: postingDate }),
+  addToSalesOrder: (version, rows, versions) => call(PREFIX + 'version.add_to_sales_order', { version, rows: json(rows), versions: json(versions) }),
   getQuotationState: (version) => call(PREFIX + 'sourcing.get_quotation_state', { version }),
   listSuppliers: () =>
     call('frappe.client.get_list', {

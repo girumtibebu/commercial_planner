@@ -22,6 +22,8 @@
 
     <SummaryPanel :summary="ws.summary" :fmt="fmt" />
 
+    <ChangeRequestBar v-if="focusVersion" :summary="ws.summary" :version="focusVersion" :grid="grid" />
+
 
     <div class="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-outline-gray-2 bg-surface-base">
       <Toolbar
@@ -30,9 +32,12 @@
         :actuals="Boolean(ws.plan.sales_order || ws.plan.project)"
         :refreshing="refreshing"
         @refresh-actuals="refreshActuals"
+        :budget="Boolean(ws.plan.project && focusVersion)"
+        :pushing="pushing"
+        @push-budget="pushBudget"
       />
       <div class="min-h-0 flex-1">
-        <SheetGrid ref="grid" :ws="ws" :focus="focusVersion" :fmt="fmt" :send="send" :set-item-field="setItemField" @details="openDetails" />
+        <SheetGrid ref="grid" :ws="ws" :focus="focusVersion" :fmt="fmt" :send="send" :set-item-field="setItemField" @details="openDetails" @expense="openExpense" />
       </div>
     </div>
 
@@ -40,6 +45,8 @@
       <span class="text-sm text-ink-gray-6">Notes</span>
       <textarea v-model="notes" rows="2" class="cp-input" :disabled="!ws.plan.can_write" placeholder="Notes for this plan" @blur="saveNotes" />
     </label>
+
+    <ExpenseDialog v-model="expenseOpen" :row="expenseRow" :version="focusVersion?.name" @saved="load" />
 
     <LineDetailsDialog
       v-model="detailsOpen"
@@ -57,6 +64,8 @@ import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { call, toast } from 'frappe-ui'
 import { api } from '../api'
 import { readError } from '../useWorkspace'
+import ChangeRequestBar from '../components/ChangeRequestBar.vue'
+import ExpenseDialog from '../components/ExpenseDialog.vue'
 import LineDetailsDialog from '../components/LineDetailsDialog.vue'
 import SheetGrid from '../components/SheetGrid.vue'
 import SummaryPanel from '../components/SummaryPanel.vue'
@@ -70,6 +79,32 @@ const notes = ref(ws.value?.plan.notes || '')
 const detailsOpen = ref(false)
 const detailsRow = ref(null)
 const refreshing = ref(false)
+const pushing = ref(false)
+const expenseOpen = ref(false)
+const expenseRow = ref(null)
+
+function openExpense(row) {
+  expenseRow.value = row
+  expenseOpen.value = true
+}
+
+async function pushBudget() {
+  const ver = focusVersion.value
+  const ask = `Make V${ver.version_no} the project budget and push it to ERPNext Budgets for ${ws.value.plan.project}?`
+  if (!window.confirm(ask)) return
+  pushing.value = true
+  try {
+    const { results } = await api.pushBudget(ver.name, ws.value.versions.map((v) => v.name))
+    await load()
+    const done = results.filter((r) => r.state !== 'Error')
+    if (done.length) toast.success(`Budget pushed: ${done.map((r) => `${r.account} ${r.state.toLowerCase()}`).join(', ')}`)
+    results.filter((r) => r.state === 'Error').forEach((r) => toast.error(`${r.account}: ${r.message}`))
+  } catch (err) {
+    toast.error(readError(err))
+  } finally {
+    pushing.value = false
+  }
+}
 
 async function refreshActuals() {
   refreshing.value = true

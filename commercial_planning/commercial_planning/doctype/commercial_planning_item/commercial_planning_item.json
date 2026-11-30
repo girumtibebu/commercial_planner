@@ -46,7 +46,9 @@
   "supplier_quotation",
   "purchase_order",
   "po_item",
-  "settlement"
+  "settlement",
+  "added_to_order",
+  "order_item"
  ],
  "fields": [
   {
@@ -332,6 +334,20 @@
    "label": "Variation Sales Order",
    "options": "Sales Order",
    "read_only": 1
+  },
+  {
+   "fieldname": "added_to_order",
+   "fieldtype": "Link",
+   "label": "Added to Sales Order",
+   "options": "Sales Order",
+   "read_only": 1
+  },
+  {
+   "fieldname": "order_item",
+   "fieldtype": "Data",
+   "label": "Sales Order row",
+   "read_only": 1,
+   "hidden": 1
   }
  ],
  "permissions": [],

@@ -7,10 +7,12 @@ const ActivityPage = () => import('./pages/ActivityPage.vue')
 const CommentsPage = () => import('./pages/CommentsPage.vue')
 const DetailsPage = () => import('./pages/DetailsPage.vue')
 const SourcingPage = () => import('./pages/SourcingPage.vue')
+const FinancePage = () => import('./pages/FinancePage.vue')
 
 export const PAGES = [
   { key: 'plan', label: 'Cost plan', icon: 'lucide-table-2' },
   { key: 'sourcing', label: 'Sourcing', icon: 'lucide-truck' },
+  { key: 'finance', label: 'Finance', icon: 'lucide-wallet' },
   { key: 'versions', label: 'Versions', icon: 'lucide-layers' },
   { key: 'activity', label: 'Activity', icon: 'lucide-history' },
   { key: 'comments', label: 'Comments', icon: 'lucide-message-square' },
@@ -23,6 +25,7 @@ export default createRouter({
     { path: '/plan/:plan', redirect: (to) => `/plan/${to.params.plan}/plan` },
     { path: '/plan/:plan/plan', name: 'plan', component: PlanPage },
     { path: '/plan/:plan/sourcing', name: 'sourcing', component: SourcingPage },
+    { path: '/plan/:plan/finance', name: 'finance', component: FinancePage },
     { path: '/plan/:plan/versions', name: 'versions', component: VersionsPage },
     { path: '/plan/:plan/activity', name: 'activity', component: ActivityPage },
     { path: '/plan/:plan/comments', name: 'comments', component: CommentsPage },

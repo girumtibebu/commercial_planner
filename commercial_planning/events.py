@@ -51,6 +51,23 @@ def sales_order_submitted(doc, method=None):
 		return
 	guarded(lambda: lifecycle.sales_order_submitted(doc))  # Agreed budget + Project first
 	guarded(lambda: sourcing.orders_for_sales_order(doc.name))
+	plan = version_service.get_plan_for("Sales Order", doc.name)
+	guarded(lambda: set_default_contingency(plan))
+	guarded(lambda: push_agreed_budget(plan))
+
+
+def set_default_contingency(plan):
+	from commercial_planning.services import change_requests
+
+	if plan:
+		change_requests.default_contingency(plan)
+
+
+def push_agreed_budget(plan):
+	from commercial_planning.services import budget
+
+	if plan:
+		budget.auto_push(plan)
 
 
 def variation_submitted(doc):
@@ -76,8 +93,9 @@ def supplier_quotation_validate(doc, method=None):
 
 def project_created(doc, method=None):
 	guarded(lambda: version_service.link_project(doc.name))
+	guarded(lambda: push_agreed_budget(version_service.get_plan_for("Project", doc.name)))
 
 
 def quotation_created(doc, method=None):
-	if doc.amended_from:
+	if doc.get("amended_from") or doc.get("revision_of"):
 		guarded(lambda: version_service.follow_amendment(doc.name))

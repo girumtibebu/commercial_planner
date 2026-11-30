@@ -19,6 +19,17 @@
       <template #prefix><span class="lucide-refresh-cw size-3.5" /></template>
       Refresh actuals
     </Button>
+    <Button
+      v-if="budget"
+      size="sm"
+      variant="ghost"
+      :loading="pushing"
+      title="Make this version the project budget and create or revise the ERPNext Budgets for the Project"
+      @click="$emit('push-budget')"
+    >
+      <template #prefix><span class="lucide-upload size-3.5" /></template>
+      Push budget
+    </Button>
   </div>
 </template>
 
@@ -27,6 +38,6 @@ import { Button } from 'frappe-ui'
 import ColumnPicker from './ColumnPicker.vue'
 import Icon from './Icon.vue'
 
-defineProps({ editable: Boolean, grid: Object, actuals: Boolean, refreshing: Boolean })
-defineEmits(['refresh-actuals'])
+const props = defineProps({ editable: Boolean, grid: Object, actuals: Boolean, refreshing: Boolean, budget: Boolean, pushing: Boolean })
+defineEmits(['refresh-actuals', 'push-budget'])
 </script>

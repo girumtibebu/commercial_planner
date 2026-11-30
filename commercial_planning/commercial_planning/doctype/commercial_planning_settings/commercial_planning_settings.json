@@ -23,7 +23,13 @@
   "column_break_appr",
   "job_change_pct",
   "approver_role",
-  "default_event_days"
+  "default_event_days",
+  "budget_section",
+  "budget_action",
+  "budget_on_purchase_order",
+  "auto_push_budget",
+  "change_section",
+  "default_contingency_pct"
  ],
  "fields": [
   {
@@ -141,6 +147,43 @@
    "label": "Default Event Days",
    "default": "1",
    "description": "Pre-fills Days on new lines when the plan has no Event days"
+  },
+  {
+   "fieldname": "budget_section",
+   "fieldtype": "Section Break",
+   "label": "ERPNext budget"
+  },
+  {
+   "fieldname": "budget_action",
+   "fieldtype": "Select",
+   "label": "When the project budget is exceeded",
+   "options": "Warn\nStop",
+   "default": "Warn",
+   "description": "Used on the ERPNext Budgets that the planner pushes for a project"
+  },
+  {
+   "fieldname": "budget_on_purchase_order",
+   "fieldtype": "Check",
+   "label": "Also check Purchase Orders",
+   "description": "Apply the same action when a Purchase Order would exceed the project budget"
+  },
+  {
+   "fieldname": "auto_push_budget",
+   "fieldtype": "Check",
+   "label": "Push the agreed budget when the Sales Order is submitted",
+   "default": "1",
+   "description": "Creates the Project's ERPNext Budgets from the Agreed budget, once the Project exists"
+  },
+  {
+   "fieldname": "change_section",
+   "fieldtype": "Section Break",
+   "label": "Change requests"
+  },
+  {
+   "fieldname": "default_contingency_pct",
+   "fieldtype": "Percent",
+   "label": "Default contingency (% of the agreed cost)",
+   "description": "Set on a plan when its Sales Order is submitted. Change requests draw from it before they need approval"
   }
  ],
  "permissions": [

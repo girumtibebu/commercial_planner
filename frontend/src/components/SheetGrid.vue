@@ -214,7 +214,7 @@ const props = defineProps({
   search: { type: String, default: '' },
   costType: { type: String, default: '' },
 })
-const emit = defineEmits(['details'])
+const emit = defineEmits(['details', 'expense'])
 const { openPanel, revisionAction } = inject('cp')
 const router = useRouter()
 
@@ -1014,6 +1014,9 @@ function rowMenu(row) {
     { label: 'Line details…', onClick: () => act(row, () => emit('details', row)) },
     { label: isCategory ? 'Add line inside' : 'Add line below', onClick: () => act(row, addLine) },
   ]
+  if (!isCategory && props.ws.plan.project && props.ws.plan.can_write) {
+    items.splice(1, 0, { label: 'Record expense…', onClick: () => act(row, () => emit('expense', row)) })
+  }
   if (isCategory && !row.parent_key && anyValue(row, 'after_agreement') && !anyValue(row, 'variation_order') && props.ws.plan.can_write) {
     items.push({ label: 'Bill to client…', onClick: () => billToClient(row) })
   }

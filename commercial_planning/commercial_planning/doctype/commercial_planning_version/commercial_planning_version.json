@@ -42,7 +42,8 @@
   "margin_pct",
   "items_section",
   "items",
-  "item_links"
+  "item_links",
+  "contingency_used"
  ],
  "fields": [
   {
@@ -296,6 +297,12 @@
    "fieldname": "reject_reason",
    "fieldtype": "Small Text",
    "label": "Rejected Because",
+   "read_only": 1
+  },
+  {
+   "fieldname": "contingency_used",
+   "fieldtype": "Currency",
+   "label": "Drawn from contingency",
    "read_only": 1
   }
  ],

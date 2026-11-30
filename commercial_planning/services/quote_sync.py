@@ -115,11 +115,12 @@ def pull(quotation):
 	for item in live:
 		keys = linked.get(item.name)
 		if not keys:
-			category, line = version_service.add_source_item(version, ITEM, item)
+			category, lines = version_service.add_source_item(version, ITEM, item)
 			view.rows[category.row_key] = category
-			view.rows[line.row_key] = line
 			view.siblings("").append(category)
-			view.siblings(category.row_key).append(line)
+			for line in lines:
+				view.rows[line.row_key] = line
+				view.siblings(category.row_key).append(line)
 			category.changed_in_quotation = 1
 			order.append(category)
 			dirty = True
@@ -134,15 +135,13 @@ def pull(quotation):
 			category.off_quotation, category.changed_in_quotation, dirty = 0, 1, True
 		order.append(category)
 	gone = [link for link in version.item_links if link.link_doctype == ITEM and link.link_name not in live_names]
-	for link in gone:
-		row = rows.get(link.row_key)
-		if row is not None:
-			row.off_quotation = 1
-			row.changed_in_quotation = 1
-		dirty = True
-	if gone:  # the item no longer exists, so the link cannot be kept; the greyed line keeps its cost work
+	gone_keys = {link.row_key for link in gone}
+	for key in gone_keys:  # the Quotation no longer has the item: its client line and cost lines go with it
+		view.children.pop(key, None)
+	if gone:
 		version.item_links = [link for link in version.item_links if link not in gone]
-	rest = [row for row in view.siblings("") if row not in order]
+		dirty = True
+	rest = [row for row in view.siblings("") if row not in order and row.row_key not in gone_keys]
 	view.children[""] = order + rest  # plan follows the Quotation's order; lines it does not hold go last
 	if not dirty and [row.row_key for row in view.children[""]] == before:
 		for row in version.items:  # nothing new: keep the earlier "updated in Quotation" marks as they were

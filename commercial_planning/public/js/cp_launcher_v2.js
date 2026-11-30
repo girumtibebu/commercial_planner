@@ -3,6 +3,7 @@ window.commercial_planning = window.commercial_planning || {};
 
 (function (cp) {
 	const ROLES = ["Commercial Planner", "Commercial Management", "Projects Manager", "System Manager"];
+	const CHANGED_LABELS = { qty: __("qty"), uom: __("unit"), selling: __("selling price") };
 
 	cp.has_access = () => ROLES.some((role) => frappe.user.has_role(role));
 
@@ -38,7 +39,8 @@ window.commercial_planning = window.commercial_planning || {};
 			})
 			.then((r) => {
 				const status = r.message;
-				if (!status || status.in_sync) return;
+				frm._cp_sync = status;
+				if (!status || status.in_sync || dismissed_value(frm) === JSON.stringify(status)) return;
 				const parts = [];
 				if (status.new_items?.length) {
 					const names = status.new_items.map((i) => frappe.utils.escape_html(i.label)).join(", ");
@@ -51,15 +53,87 @@ window.commercial_planning = window.commercial_planning || {};
 					parts.push(__("qty, unit or selling price changed on {0} planned item(s)", [status.changes.length]));
 				}
 				frm.dashboard.add_comment(
-					`${parts.join(" · ")} — <a href="#" class="cp-open-plan">${__("Open Commercial Planner")}</a>`,
+					`${parts.join(" · ")} — <a href="#" data-cp-differences>${__("Show differences")}</a> · <a href="#" data-cp-dismiss>${__("Dismiss")}</a>`,
 					"orange",
 					true
 				);
-				frm.dashboard.wrapper.find(".cp-open-plan").on("click", (e) => {
-					e.preventDefault();
-					cp.open(frm);
-				});
 			});
+	};
+
+	// One listener for every banner link (the banner's HTML is rebuilt on each refresh).
+	document.addEventListener("click", (event) => {
+		if (event.target.closest?.("[data-cp-dismiss]")) {
+			event.preventDefault();
+			remember_dismissed(cur_frm);
+			return;
+		}
+		if (!event.target.closest?.("[data-cp-differences]")) return;
+		event.preventDefault();
+		if (cur_frm?._cp_sync) cp.show_differences(cur_frm);
+	});
+
+	// A dismissed notice stays hidden until the differences change (the stored value is the differences themselves).
+	function dismissed_value(frm) {
+		try {
+			return window.localStorage.getItem(`cp-sync-dismissed:${frm.doc.name}`);
+		} catch (e) {
+			return null; // storage blocked: the notice shows again
+		}
+	}
+
+	function remember_dismissed(frm) {
+		try {
+			window.localStorage.setItem(`cp-sync-dismissed:${frm.doc.name}`, JSON.stringify(frm._cp_sync));
+		} catch (e) {
+			// storage blocked: nothing to remember
+		}
+		frm.dashboard.clear_headline();
+	}
+
+	// The differences between the document and its plan, with Sync now when the planner can take them.
+	cp.show_differences = function (frm) {
+		const status = frm._cp_sync;
+		const section = (title, rows) =>
+			rows.length
+				? `<h6>${title}</h6><ul>${rows.map((row) => `<li>${frappe.utils.escape_html(row)}</li>`).join("")}</ul>`
+				: "";
+		const html = [
+			section(__("New on the document (not in the plan)"), status.new_items.map((i) => `${i.label} × ${i.qty}`)),
+			section(__("Removed from the document (Sync removes them from the plan)"), status.removed_items.map((i) => i.label || i.name)),
+			section(
+				__("Changed on the document"),
+				status.changes.map((c) => {
+					const fields = Object.keys(CHANGED_LABELS).filter((key) => key in c).map((key) => CHANGED_LABELS[key]);
+					return `${c.label}: ${fields.join(", ")}`;
+				})
+			),
+		].join("");
+		const dialog = new frappe.ui.Dialog({
+			title: __("Differences from Commercial Planner"),
+			fields: [{ fieldtype: "HTML", options: html }],
+			secondary_action_label: __("Open Commercial Planner"),
+			secondary_action: () => {
+				dialog.hide();
+				cp.open(frm);
+			},
+		});
+		if (status.working) {
+			dialog.set_primary_action(__("Sync now"), () => {
+				frappe
+					.call({
+						method: "commercial_planning.api.planning.sync_quotation",
+						args: { version: status.revision },
+						freeze: true,
+					})
+					.then(() => {
+						dialog.hide();
+						frm.reload_doc();
+					});
+			});
+		} else {
+			dialog.set_message(__("This plan version is locked. Open the Commercial Planner to see it."));
+		}
+		dialog.show();
 	};
 
 	// Opens the planning workspace in its own tab (a full Vue app served by this app).

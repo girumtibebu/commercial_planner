@@ -90,11 +90,11 @@ def add_missing_items(revision, tree_view, only=None):
 	for item in items:
 		if item.name in linked or (only and item.name not in only):
 			continue
-		category, line = version_service.add_source_item(revision, doctype, item)
-		for row in (category, line):
+		category, lines = version_service.add_source_item(revision, doctype, item)
+		for row in (category, *lines):
 			tree_view.rows[row.row_key] = row
 		tree_view.siblings("").append(category)
-		tree_view.siblings(category.row_key).append(line)
+		tree_view.siblings(category.row_key).extend(lines)
 		added.add(category.row_key)
 	selling.refresh_selling(revision, added)
 

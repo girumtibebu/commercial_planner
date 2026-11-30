@@ -20,6 +20,11 @@ def can_open():
 
 
 @frappe.whitelist()
+def cost_templates():
+	return frappe.get_all("Commercial Cost Template", pluck="name", order_by="name")
+
+
+@frappe.whitelist()
 def open_for(doctype, name):
 	"""Return the plan a document belongs to. A Quotation, Sales Order or Project gets one on first use;
 	any other document opens the plan it references (an RFQ, PO, invoice, delivery, payment...)."""

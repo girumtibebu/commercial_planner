@@ -36,7 +36,8 @@ def create_plan_from_quotation(quotation_name):
 	quotation = frappe.get_doc("Quotation", quotation_name)
 	if quotation.docstatus == 2:
 		frappe.throw(_("Quotation {0} is cancelled").format(quotation.name))
-	if quotation.amended_from and get_plan_for("Quotation", quotation.amended_from):
+	prior = prior_quotation(quotation)
+	if prior and get_plan_for("Quotation", prior):
 		return follow_amendment(quotation.name)
 	plan = frappe.get_doc(
 		{
@@ -57,6 +58,11 @@ def create_plan_from_quotation(quotation_name):
 	first.insert()
 	from commercial_planning.services import lifecycle
 
+	frappe.db.set_value("Quotation", quotation.name, "cp_plan", plan.name, update_modified=False)
+	if quotation.get("cp_cost_template"):
+		from commercial_planning.services import cost_template
+
+		cost_template.load_for_categories(first.name, quotation.cp_cost_template)
 	lifecycle.catch_up("Quotation", quotation.name)  # opened on a quotation already in review or submitted
 	return plan.name
 
@@ -159,11 +165,11 @@ def add_source_item(version, link_doctype, item):
 		"item_links",
 		{"row_key": category.row_key, "link_doctype": link_doctype, "link_name": item.name, "allocation_pct": 100},
 	)
-	line = version.append(
-		"items",
-		{"parent_key": category.row_key, **tree.default_line_values(category), "unit_cost": source_rate(item)},
-	)
-	return category, line
+	lines = [
+		version.append("items", {"parent_key": category.row_key, **values})
+		for values in tree.first_lines(category, unit_cost=source_rate(item))
+	]
+	return category, lines
 
 
 def next_version_no(planning):
@@ -420,16 +426,22 @@ def amendment_map(old_name, new_name):
 	return mapping
 
 
+def prior_quotation(quotation):
+	"""The quotation this one replaces: cancelled and amended (amended_from), or revised in place (ERPNext's -R1)."""
+	return quotation.get("amended_from") or quotation.get("revision_of")
+
+
 def follow_amendment(quotation_name):
-	"""A quotation amended after a plan exists: the plan follows it with a new version bound to the amendment."""
+	"""A quotation amended or revised after a plan exists: the plan follows it with a new version bound to it."""
 	quotation = frappe.get_doc("Quotation", quotation_name)
-	old_name = quotation.amended_from
+	old_name = prior_quotation(quotation)
 	plan_name = get_plan_for("Quotation", old_name) if old_name else None
 	if not plan_name:
 		return None
 	# v2: the next round starts from the latest version (planning may have continued after the round was sent)
 	source = newest_version(plan_name)
 	frappe.db.set_value(PLAN, plan_name, "quotation", quotation.name, update_modified=False)
+	frappe.db.set_value("Quotation", quotation.name, "cp_plan", plan_name, update_modified=False)
 	new = convert_version(
 		source,
 		version_name=_("Working · {0}").format(quotation.name),

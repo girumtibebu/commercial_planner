@@ -1,5 +1,5 @@
 <template>
-  <div v-if="notices.length" class="border-b border-outline-amber-3 bg-surface-amber-2 px-4 py-2 text-sm text-ink-amber-8">
+  <div v-if="notices.length && !dismissed" class="border-b border-outline-amber-3 bg-surface-amber-2 px-4 py-2 text-sm text-ink-amber-8">
     <div v-for="notice in notices" :key="notice.key" class="flex flex-wrap items-center gap-2 py-0.5">
       <span>{{ notice.text }}</span>
       <Button
@@ -10,6 +10,15 @@
         @click="$emit(notice.event)"
       />
     </div>
+    <div v-if="status && !status.in_sync" class="flex flex-wrap items-center gap-2 py-0.5">
+      <Button size="sm" variant="ghost" :label="expanded ? 'Hide differences' : 'Show differences'" @click="expanded = !expanded" />
+      <Button size="sm" variant="ghost" label="Dismiss" title="Hide this notice until the differences change" @click="dismissedKey = changeKey" />
+    </div>
+    <ul v-if="expanded && status && !status.in_sync" class="ml-4 list-disc py-1 text-xs text-ink-amber-8">
+      <li v-for="item in status.new_items" :key="`new-${item.name}`">New on {{ source }}: {{ item.label }} × {{ item.qty }}</li>
+      <li v-for="item in status.removed_items" :key="`removed-${item.name}`">Removed from {{ source }}: {{ item.label }}</li>
+      <li v-for="change in status.changes" :key="`changed-${change.row_key}`">Changed on {{ source }}: {{ describe(change) }}</li>
+    </ul>
     <div v-if="!editable && needsNewVersion" class="flex flex-wrap items-center gap-2 py-0.5">
       <span class="text-xs text-ink-amber-6">This version is read-only, so it was left as it is.</span>
       <Button size="sm" variant="solid" label="Create a new version with these changes" @click="$emit('newversion')" />
@@ -18,11 +27,16 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { Button } from 'frappe-ui'
 
 const props = defineProps({ status: Object, editable: Boolean, source: String, fmt: Object, synced: Boolean })
 defineEmits(['add', 'refresh', 'newversion', 'sync'])
+const expanded = ref(false)
+// Dismissed until the differences change: the key is the status itself, so a new change shows the notice again.
+const dismissedKey = ref('')
+const changeKey = computed(() => JSON.stringify(props.status ?? null))
+const dismissed = computed(() => dismissedKey.value === changeKey.value)
 
 const LABELS = { qty: 'qty', uom: 'unit', selling: 'selling' }
 
@@ -73,7 +87,7 @@ const notices = computed(() => {
   if (status.removed_items.length) {
     list.push({
       key: 'removed',
-      text: `No longer on ${props.source}: ${status.removed_items.map((item) => item.label).join(', ')}. They keep their planned costs but no selling price.`,
+      text: `No longer on ${props.source}: ${status.removed_items.map((item) => item.label).join(', ')}. Sync removes them from the plan.`,
     })
   }
   return list

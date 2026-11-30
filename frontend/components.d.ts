@@ -12,8 +12,10 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AppShell: typeof import('./src/components/AppShell.vue')['default']
+    ChangeRequestBar: typeof import('./src/components/ChangeRequestBar.vue')['default']
     ColumnPicker: typeof import('./src/components/ColumnPicker.vue')['default']
     CreateVersionDialog: typeof import('./src/components/CreateVersionDialog.vue')['default']
+    ExpenseDialog: typeof import('./src/components/ExpenseDialog.vue')['default']
     Icon: typeof import('./src/components/Icon.vue')['default']
     LineDetailsDialog: typeof import('./src/components/LineDetailsDialog.vue')['default']
     LinkField: typeof import('./src/components/LinkField.vue')['default']

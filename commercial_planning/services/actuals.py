@@ -91,13 +91,17 @@ def entries_for(plan):
 			if po.status != "Closed" and share - done > 0.005:
 				entries.append(entry(plan, line.row_key, "Committed", share - done, "Purchase Order", po_name, line.description))
 	entries.extend(project_costs(plan, counted))
+	entries.extend(timesheet_costs(plan))
 	return entries
 
 
 def project_costs(plan, counted):
 	"""Other expenses booked to the plan's Project (timesheets, expense claims, stock issues…): unallocated."""
+	from commercial_planning.services import finance
+
 	if not plan.project:
 		return []
+	lines = finance.line_expense_entries(plan)
 	rows = frappe.db.sql(
 		"""select g.voucher_type, g.voucher_no, max(g.posting_date) as posting_date, sum(g.debit - g.credit) as amount
 		from `tabGL Entry` g join `tabAccount` a on a.name = g.account
@@ -106,10 +110,31 @@ def project_costs(plan, counted):
 		plan.project,
 		as_dict=True,
 	)
+	found = []
+	for row in rows:
+		if row.voucher_no in counted or abs(flt(row.amount)) <= 0.005:
+			continue
+		row_key, description = lines.get(row.voucher_no, (None, f"{row.voucher_type} {row.voucher_no}"))
+		found.append(entry(plan, row_key, "Actual", row.amount, row.voucher_type, row.voucher_no, description, date=row.posting_date))
+	return found
+
+
+def timesheet_costs(plan):
+	"""Labour costed on submitted Timesheets for the plan's Project: unallocated. Timesheets post no GL entry."""
+	if not plan.project:
+		return []
+	rows = frappe.db.sql(
+		"""select d.parent, max(t.end_date) as posting_date, sum(d.base_costing_amount) as amount
+		from `tabTimesheet Detail` d join `tabTimesheet` t on t.name = d.parent
+		where d.project = %s and t.docstatus = 1
+		group by d.parent""",
+		plan.project,
+		as_dict=True,
+	)
 	return [
-		entry(plan, None, "Actual", row.amount, row.voucher_type, row.voucher_no, f"{row.voucher_type} {row.voucher_no}", date=row.posting_date)
+		entry(plan, None, "Actual", row.amount, "Timesheet", row.parent, f"Timesheet {row.parent}", date=row.posting_date)
 		for row in rows
-		if row.voucher_no not in counted and abs(flt(row.amount)) > 0.005
+		if abs(flt(row.amount)) > 0.005
 	]
 
 
@@ -152,7 +177,7 @@ def plans_for_orders(orders):
 
 
 def plans_for_document(doc):
-	"""Plans touched by a submitted/cancelled PO, Purchase Invoice or Journal Entry."""
+	"""Plans touched by a submitted/cancelled PO, Purchase Invoice, Journal Entry or Timesheet."""
 	if doc.doctype == "Purchase Order":
 		return plans_for_orders({doc.name})
 	if doc.doctype == "Purchase Invoice":
@@ -162,7 +187,7 @@ def plans_for_document(doc):
 		versions = frappe.get_all("Commercial Planning Item", {"parenttype": VERSION, "settlement": doc.name}, pluck="parent")
 		if versions:
 			plans |= set(frappe.get_all(VERSION, {"name": ["in", versions]}, pluck="planning"))
-	projects = {row.get("project") for row in doc.get("accounts") or doc.get("items") or [] if row.get("project")}
+	projects = {row.get("project") for row in doc.get("accounts") or doc.get("items") or doc.get("time_logs") or [] if row.get("project")}
 	if doc.get("project"):
 		projects.add(doc.project)
 	if projects:

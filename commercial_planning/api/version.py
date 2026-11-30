@@ -73,6 +73,16 @@ def reject_revision(version, reason, versions=None):
 
 
 @frappe.whitelist(methods=["POST"])
+def add_to_sales_order(version, rows=None, versions=None):
+	"""Add an approved change request's priced client lines to the won Sales Order (ERPNext Update Items)."""
+	from commercial_planning.services import change_requests
+
+	doc = _revision(version)
+	result = change_requests.add_to_sales_order(doc, parse_list(rows))
+	return {**result, "workspace": refreshed(doc.planning, versions)}
+
+
+@frappe.whitelist(methods=["POST"])
 def bill_to_client(version, rows, versions=None):
 	"""A draft Variation Sales Order for client lines added after agreement."""
 	from commercial_planning.services import revisions

@@ -3,6 +3,7 @@
 import frappe
 from frappe.utils import flt
 
+from commercial_planning.services import change_requests, finance
 from commercial_planning.services import columns as grid_columns
 from commercial_planning.services import permissions, quote_sync, revisions
 from commercial_planning.services import sync as sync_service
@@ -24,6 +25,7 @@ VALUE_FIELDS = (
 	"changed_in_quotation",
 	"after_agreement",
 	"variation_order",
+	"added_to_order",
 	"uom",
 	"unit_cost",
 	"cost_currency",
@@ -70,6 +72,7 @@ VERSION_FIELDS = (
 	"total_cost",
 	"total_profit",
 	"margin_pct",
+	"contingency_used",
 )
 PLAN_FIELDS = (
 	"name",
@@ -83,6 +86,7 @@ PLAN_FIELDS = (
 	"sales_order",
 	"project",
 	"notes",
+	"contingency",
 )
 
 
@@ -338,6 +342,7 @@ def summary(doc, all_versions):
 	)
 	spent = flt(doc.actual_cost)
 	totals = revisions.agreed_totals(doc.name) if won else None
+	billed = finance.billing(doc) if (doc.sales_order or doc.project) else None
 	agreed = totals["cost"] if totals else None
 	if totals:
 		selling = totals["price"]  # the original agreement plus agreed variations
@@ -361,6 +366,12 @@ def summary(doc, all_versions):
 		"ordered": ordered,
 		"spent": spent,
 		"left": agreed - ordered - spent if won else None,
+		"billed": billed["billed"] if billed else None,
+		"collected": billed["collected"] if billed else None,
+		"actual_margin": billed["billed"] - spent if billed else None,
+		"actual_margin_pct": (billed["billed"] - spent) / billed["billed"] * 100 if billed and billed["billed"] else None,
+		"contingency": flt(doc.contingency),
+		"contingency_left": change_requests.contingency_left(doc.name) if won else None,
 		"estimate_version": latest.name if latest else None,
 		"variations": revisions.variations(doc.name) if won else {},
 		"pending_revision": next((v.name for v in all_versions if v.revision_status == "Needs approval"), None),

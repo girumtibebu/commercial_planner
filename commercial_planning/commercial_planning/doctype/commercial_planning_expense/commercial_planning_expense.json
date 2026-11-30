@@ -1,0 +1,89 @@
+{
+ "doctype": "DocType",
+ "name": "Commercial Planning Expense",
+ "module": "Commercial Planning",
+ "engine": "InnoDB",
+ "autoname": "format:CPE-{#####}",
+ "naming_rule": "Expression",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "field_order": [
+  "planning",
+  "row_key",
+  "description",
+  "amount",
+  "journal_entry"
+ ],
+ "fields": [
+  {
+   "fieldname": "planning",
+   "fieldtype": "Link",
+   "label": "Commercial Planning",
+   "options": "Commercial Planning",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "row_key",
+   "fieldtype": "Data",
+   "label": "Line",
+   "reqd": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "label": "Description",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "journal_entry",
+   "fieldtype": "Link",
+   "label": "Journal Entry",
+   "options": "Journal Entry",
+   "in_list_view": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Commercial Planner",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Projects Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Commercial Management",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 1
+  }
+ ]
+}

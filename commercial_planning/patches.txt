@@ -7,3 +7,5 @@ commercial_planning.patches.v2_0.split_pricing_basis
 commercial_planning.patches.v2_0.lock_kinds
 commercial_planning.patches.v2_0.client_line_rates
 commercial_planning.patches.v2_0.manual_default
+commercial_planning.patches.v2_0.auto_push_budget_on
+commercial_planning.patches.v2_0.quotation_cost_fields

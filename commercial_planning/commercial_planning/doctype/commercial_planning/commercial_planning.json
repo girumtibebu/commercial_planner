@@ -29,7 +29,8 @@
   "committed_cost",
   "actuals_synced_on",
   "notes_section",
-  "notes"
+  "notes",
+  "contingency"
  ],
  "fields": [
   {
@@ -204,6 +205,13 @@
    "label": "Event Days",
    "default": "1",
    "description": "Pre-fills Days on new lines."
+  },
+  {
+   "fieldname": "contingency",
+   "fieldtype": "Currency",
+   "label": "Contingency",
+   "options": "currency",
+   "description": "Held for change requests: an increase it covers is approved at once"
   }
  ],
  "permissions": [

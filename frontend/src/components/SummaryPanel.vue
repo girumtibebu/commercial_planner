@@ -50,6 +50,23 @@
         </div>
       </template>
     </div>
+    <div v-if="summary.billed != null" class="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div class="cp-stat">
+        <span class="cp-stat-label">Billed</span>
+        <span class="cp-stat-value">{{ fmt.money(summary.billed) }}</span>
+        <span class="cp-stat-sub">{{ summary.selling ? `${fmt.percent((summary.billed / summary.selling) * 100)} of the client price` : 'Submitted Sales Invoices' }}</span>
+      </div>
+      <div class="cp-stat">
+        <span class="cp-stat-label">Collected</span>
+        <span class="cp-stat-value">{{ fmt.money(summary.collected) }}</span>
+        <span class="cp-stat-sub">Paid by the client</span>
+      </div>
+      <div class="cp-stat">
+        <span class="cp-stat-label">Actual margin</span>
+        <span class="cp-stat-value" :class="tone(summary.actual_margin)">{{ fmt.money(summary.actual_margin) }}</span>
+        <span class="cp-stat-sub">{{ summary.actual_margin_pct == null ? 'Billed − spent' : `${fmt.percent(summary.actual_margin_pct)} · planned ${fmt.percent(summary.margin)}` }}</span>
+      </div>
+    </div>
   </div>
 </template>
 
