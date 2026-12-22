@@ -1,4 +1,4 @@
-"""Planner grid columns: an admin list in Settings (what can appear) and each user's choice (what they see)."""
+﻿"""Planner grid columns: an admin list in Settings (what can appear) and each user's choice (what they see)."""
 
 import json
 

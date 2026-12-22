@@ -1,4 +1,4 @@
-import frappe
+﻿import frappe
 
 from commercial_planning.api.planning import parse_list
 from commercial_planning.services import version as version_service
